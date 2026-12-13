@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#131110">
+  <title>Wolf's Reader</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <section id="library">
+    <header class="topbar">
+      <h1 class="brand">wolf's <span>reader</span></h1>
+      <div class="actions">
+        <label class="btn">Add files<input id="pick-files" type="file" accept=".cbz,.zip" multiple hidden></label>
+        <label class="btn btn-accent">Add folder<input id="pick-folder" type="file" webkitdirectory hidden></label>
+      </div>
+    </header>
+    <p id="status" class="status" role="status"></p>
+    <div id="empty" class="empty">
+      <p class="empty-title">Drop CBZ files or a folder here</p>
+      <p class="empty-sub">Files are grouped into series. Tall strips open as manhwa in scroll mode; everything else opens as manga, right to left.</p>
+    </div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="series" hidden>
+    <header class="topbar"><button id="s-back" class="btn btn-ghost">← Library</button></header>
+    <div class="series-head">
+      <img id="s-cover" alt="">
+      <div>
+        <h2 id="s-title"></h2>
+        <p id="s-meta" class="muted"></p>
+        <button id="s-read" class="btn btn-accent">Start reading</button>
+      </div>
+    </div>
+    <ol id="chapters" class="chapters"></ol>
+  </section>
+
+  <section id="reader" hidden>
+    <div class="stage"></div>
+    <header class="r-top">
+      <button class="back btn btn-ghost" aria-label="Back">←</button>
+      <div class="r-titles"><span class="r-title"></span><span class="r-sub"></span></div>
+      <div class="seg" role="group" aria-label="Reading mode">
+        <button data-mode="scroll">Scroll</button>
+        <button data-mode="flip-rtl">Flip ←</button>
+        <button data-mode="flip-ltr">Flip →</button>
+      </div>
+    </header>
+    <footer class="r-bottom">
+      <button class="prev-ch btn btn-ghost">Prev ch</button>
+      <input class="scrub" type="range" min="0" value="0" aria-label="Page">
+      <span class="counter"></span>
+      <button class="next-ch btn btn-ghost">Next ch</button>
+    </footer>
+  </section>
+</body>
+</html>
