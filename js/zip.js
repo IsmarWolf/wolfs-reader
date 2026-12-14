@@ -4,9 +4,10 @@ const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'i
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 export const naturalSort = (a, b) => collator.compare(a, b);
 
+// blob is a File/Blob, or any object with size and an (optionally async) slice(start, end, type).
 export async function openZip(blob) {
   const tailLen = Math.min(blob.size, 65557);
-  const tail = new DataView(await blob.slice(blob.size - tailLen).arrayBuffer());
+  const tail = new DataView(await (await blob.slice(blob.size - tailLen, blob.size)).arrayBuffer());
   let eocd = -1;
   for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error('Not a valid CBZ/ZIP');
@@ -14,7 +15,7 @@ export async function openZip(blob) {
   const count = tail.getUint16(eocd + 10, true);
   const cdSize = tail.getUint32(eocd + 12, true);
   const cdOff = tail.getUint32(eocd + 16, true);
-  const cd = new DataView(await blob.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const cd = new DataView(await (await blob.slice(cdOff, cdOff + cdSize)).arrayBuffer());
   const dec = new TextDecoder();
   const pages = [];
   for (let p = 0, n = 0; n < count; n++) {
@@ -30,10 +31,10 @@ export async function openZip(blob) {
 }
 
 async function readEntry(blob, e) {
-  const h = new DataView(await blob.slice(e.off, e.off + 30).arrayBuffer());
+  const h = new DataView(await (await blob.slice(e.off, e.off + 30)).arrayBuffer());
   const start = e.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
   const type = MIME[e.name.split('.').pop().toLowerCase()];
-  const raw = blob.slice(start, start + e.csize, type);
+  const raw = await blob.slice(start, start + e.csize, type);
   if (e.method === 0) return raw;
   if (e.method !== 8) throw new Error(`Unsupported compression in ${e.name}`);
   const buf = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();

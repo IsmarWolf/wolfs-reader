@@ -2,6 +2,7 @@
 import { buildLibrary } from './library.js';
 import { createReader } from './reader.js';
 import { progressOf } from './store.js';
+import { fetchLibrary, remoteFile, upload } from './remote.js';
 
 const $ = s => document.querySelector(s);
 const views = { library: $('#library'), series: $('#series'), reader: $('#reader') };
@@ -50,7 +51,7 @@ function renderSeries(g) {
 const reader = createReader(views.reader, () => renderSeries(currentGroup));
 function openReader(g, i) { show('reader'); reader.open(g, i); }
 
-let allFiles = [];
+let allFiles = [], serverMode = false;
 async function ingest(fileList) {
   const files = [...fileList].filter(f => /\.(cbz|zip)$/i.test(f.name));
   if (!files.length) return void ($('#status').textContent = 'No .cbz files found in what was added.');
@@ -75,8 +76,30 @@ async function ingest(fileList) {
 $('#grid').onclick = e => { const c = e.target.closest('.card'); if (c) renderSeries(groups[c.dataset.i]); };
 $('#chapters').onclick = e => { const b = e.target.closest('button'); if (b) openReader(currentGroup, +b.dataset.i); };
 $('#s-back').onclick = () => { renderLibrary(); show('library'); };
-$('#pick-files').onchange = e => ingest(e.target.files);
-$('#pick-folder').onchange = e => ingest(e.target.files);
+// With a server, added files are uploaded to its library (so every device sees them); without one they stay local.
+async function intake(fileList) {
+  if (!serverMode) return ingest(fileList);
+  const files = [...fileList].filter(f => /\.(cbz|zip)$/i.test(f.name));
+  if (!files.length) return void ($('#status').textContent = 'No .cbz files found in what was added.');
+  const failed = [];
+  for (const [i, f] of files.entries()) {
+    $('#status').textContent = `Uploading ${i + 1}/${files.length}: ${f.name}`;
+    try { await upload(f); } catch (e) { failed.push(f.name); }
+  }
+  await sync(failed.length ? `Upload failed: ${failed.join(', ')}` : `Uploaded ${files.length} file${files.length > 1 ? 's' : ''}`);
+}
+
+// Rebuilds the library from what the server holds.
+async function sync(note) {
+  const list = await fetchLibrary();
+  if (!list) return void ($('#status').textContent = 'Cannot reach the server.');
+  allFiles = [];
+  await ingest(list.map(remoteFile));
+  if (note) $('#status').textContent = note;
+}
+
+$('#pick-files').onchange = e => intake(e.target.files);
+$('#pick-folder').onchange = e => intake(e.target.files);
 
 // Dropped folders arrive as entries, not files: walk them and keep each file's path for grouping.
 async function walk(entry, out) {
@@ -99,10 +122,24 @@ addEventListener('drop', async e => {
   document.body.classList.remove('dropping');
   // Items must be read before any await: the browser empties the DataTransfer after the event.
   const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
-  if (!entries.length) return ingest(e.dataTransfer.files);
+  if (!entries.length) return intake(e.dataTransfer.files);
   const files = [];
   for (const en of entries) await walk(en, files);
-  ingest(files);
+  intake(files);
 });
 
 show('library');
+
+// Server mode: show the server's library, and pick up files added to it from elsewhere when the tab regains focus.
+let listed = '';
+if (await fetchLibrary()) {
+  serverMode = true;
+  $('#empty').querySelector('.empty-title').textContent = 'Add CBZ files or a folder';
+  await sync();
+  listed = JSON.stringify((await fetchLibrary()) || []);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || document.body.dataset.view !== 'library') return;
+    const now = JSON.stringify((await fetchLibrary()) || []);
+    if (now !== listed) { listed = now; sync(); }
+  });
+}
